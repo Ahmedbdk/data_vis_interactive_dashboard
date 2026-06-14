@@ -1,0 +1,693 @@
+---
+title: " "
+output:
+  flexdashboard::flex_dashboard:
+    orientation: rows
+    vertical_layout: fill
+    css: dashboard_style.css
+runtime: shiny
+---
+
+```{r setup, include=FALSE}
+
+library(flexdashboard)
+library(shiny)
+library(sf)
+library(rnaturalearth)
+library(rnaturalearthdata)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(plotly)
+library(lubridate)
+library(stringr)
+library(DT)
+
+logo_b64 <- paste0(
+  "data:image/png;base64,",
+  base64enc::base64encode("www/logo.png")
+)
+
+df <- read.csv("chess_games.csv", stringsAsFactors = FALSE)
+players_df <- read.csv("player.csv", stringsAsFactors = FALSE)
+
+df$end_datetime <- as.POSIXct(
+  df$end_datetime,
+  format = "%Y-%m-%d %H:%M:%S",
+  tz = "UTC"
+)
+
+df$year  <- year(df$end_datetime)
+df$month <- month(df$end_datetime)
+
+players_df$joined <- parse_date_time(
+  players_df$joined,
+  orders = c("dmY HM", "dmY HMS", "Ymd HM", "Ymd HMS", "mdY HM", "mdY HMS"),
+  tz = "UTC"
+)
+
+df$player           <- trimws(tolower(df$player))
+players_df$username <- trimws(tolower(players_df$username))
+
+global_min_date <- as.Date(min(df$end_datetime, na.rm = TRUE))
+global_max_date <- as.Date(max(df$end_datetime, na.rm = TRUE))
+
+tc_map <- df %>%
+  select(time_class, time_control) %>%
+  distinct() %>%
+  arrange(time_class, time_control)
+
+bg_dark   <- "#1c2118"
+bg_card   <- "#252b1f"
+green_hi  <- "#6b8f3e"
+green_lo  <- "#3d5226"
+text_main <- "#e8e8e0"
+text_mute <- "#8a9a7a"
+
+theme_chess <- function() {
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.background  = element_rect(fill = bg_dark, color = NA),
+    panel.background = element_rect(fill = bg_dark, color = NA),
+    panel.grid.major = element_line(color = "#2e3829", linetype = "dotted"),
+    panel.grid.minor = element_blank(),
+    axis.text        = element_text(color = text_mute),
+    axis.title       = element_text(color = text_mute),
+    plot.title       = element_text(color = text_main, face = "bold", size = 13),
+    legend.background = element_rect(fill = bg_dark, color = NA),
+    legend.text      = element_text(color = text_mute),
+    legend.title     = element_text(color = text_mute)
+  )
+}
+
+# ── Central reactive (all filters) ──────────────────────────────────────────
+filtered_df <- reactive({
+  p <- req(input$player)
+  d <- df %>% filter(player == p)
+
+  if (!is.null(input$date_range)) {
+    d <- d %>% filter(
+      as.Date(end_datetime) >= input$date_range[1],
+      as.Date(end_datetime) <= input$date_range[2]
+    )
+  }
+  if (!is.null(input$time_class)   && input$time_class   != "All")
+    d <- d %>% filter(time_class   == input$time_class)
+  if (!is.null(input$time_control) && input$time_control != "All")
+    d <- d %>% filter(time_control == input$time_control)
+  if (!is.null(input$opening)      && input$opening      != "All")
+    d <- d %>% filter(opening      == input$opening)
+  if (!is.null(input$color)        && input$color        != "All")
+    d <- d %>% filter(player_color == tolower(input$color))
+  d
+})
+
+# ── Donut reactive: ignores time_class / time_control ───────────────────────
+donut_df <- reactive({
+  p <- req(input$player)
+  d <- df %>% filter(player == p)
+
+  if (!is.null(input$date_range)) {
+    d <- d %>% filter(
+      as.Date(end_datetime) >= input$date_range[1],
+      as.Date(end_datetime) <= input$date_range[2]
+    )
+  }
+  if (!is.null(input$opening) && input$opening != "All")
+    d <- d %>% filter(opening == input$opening)
+  d
+})
+
+# ── Reactive: selected country from map click ────────────────────────────────
+selected_country <- reactiveVal(NULL)
+```
+
+<!-- ═══════════════════════════════════════════════════════════════
+     PAGE 1 — ANALYSIS
+═══════════════════════════════════════════════════════════════ -->
+
+# Analysis {data-icon="fa-chess"}
+
+## Row {data-height=100}
+-----------------------------------------------------------------------
+
+### {.no-title}
+
+```{r header-ui}
+uiOutput("headerBar")
+```
+
+```{r header-server}
+output$headerBar <- renderUI({
+
+  p <- input$player
+  if (is.null(p) || p == "") p <- sort(unique(df$player))[1]
+
+  player_df   <- filtered_df()
+  total_games <- nrow(player_df)
+
+  player_info <- players_df %>% filter(username == p)
+  join_date <- tryCatch({
+    jd <- player_info$joined[1]
+    if (nrow(player_info) > 0 && !is.na(jd)) format(jd, "%d %B %Y") else "—"
+  }, error = function(e) "—")
+
+  most_tc  <- if (total_games > 0) names(sort(table(player_df$time_class), decreasing = TRUE))[1] else "—"
+  best_tc  <- if (total_games > 0) {
+    player_df %>%
+      group_by(time_class) %>%
+      summarise(wr = mean(result == "win", na.rm = TRUE), .groups = "drop") %>%
+      slice_max(wr, n = 1, with_ties = FALSE) %>% pull(time_class)
+  } else "—"
+  wr       <- if (total_games > 0) scales::percent(mean(player_df$result == "win", na.rm = TRUE), accuracy = 0.01) else "—"
+  avg_acc  <- if (total_games > 0) round(mean(player_df$player_accuracy, na.rm = TRUE), 2) else "—"
+  top_open <- if (total_games > 0) names(sort(table(player_df$opening), decreasing = TRUE))[1] else "—"
+
+  tags$div(class = "header-bar",
+    tags$div(class = "header-left",
+      tags$img(src = logo_b64, class = "header-logo")
+    ),
+    tags$div(class = "header-center",
+      tags$span(class = "header-username", p),
+      tags$div(
+        tags$span(class = "header-join-label", "Joined on "),
+        tags$span(class = "header-join-date", join_date)
+      )
+    ),
+    tags$div(class = "header-stats",
+      tags$div(class = "stat-pill",
+        tags$div(class = "stat-value", total_games),
+        tags$div(class = "stat-label", "Games Played")),
+      tags$div(class = "stat-pill",
+        tags$div(class = "stat-value", most_tc),
+        tags$div(class = "stat-label", "Most Played Time Class")),
+      tags$div(class = "stat-pill",
+        tags$div(class = "stat-value", best_tc),
+        tags$div(class = "stat-label", "Best Time Class by Winrate")),
+      tags$div(class = "stat-pill",
+        tags$div(class = "stat-value", wr),
+        tags$div(class = "stat-label", "Winrate")),
+      tags$div(class = "stat-pill",
+        tags$div(class = "stat-value", avg_acc),
+        tags$div(class = "stat-label", "Average Accuracy")),
+      tags$div(class = "stat-pill",
+        tags$div(class = "stat-value", substr(top_open, 1, 28)),
+        tags$div(class = "stat-label", "Most Frequent Opening"))
+    )
+  )
+})
+```
+
+## Row {data-height=340}
+-----------------------------------------------------------------------
+
+### Page Filters {data-width=200}
+
+```{r sidebar}
+players      <- sort(unique(df$player))
+time_classes <- sort(unique(df$time_class))
+openings     <- sort(unique(df$opening))
+
+tags$div(class = "nav-panel",
+
+  tags$div(class = "filter-block",
+    tags$div(class = "filter-label", "Date Range"),
+    dateRangeInput(
+      "date_range", label = NULL,
+      start = global_min_date, end = global_max_date,
+      min   = global_min_date, max = global_max_date,
+      format = "dd/mm/yyyy", separator = " – "
+    )
+  ),
+
+  tags$div(class = "filter-block",
+    selectInput("player", "Player", choices = players, selected = players[1])
+  ),
+
+  tags$div(class = "filter-block",
+    selectInput("time_class", "Time Class", choices = c("All", time_classes), selected = "All")
+  ),
+
+  tags$div(class = "filter-block",
+    uiOutput("time_control_ui")
+  ),
+  
+  tags$div(class = "filter-block",
+    selectInput("color", "Piece Color", choices = c("All", "White", "Black"), selected = "All")
+  )
+)
+```
+
+```{r time-control-server}
+output$time_control_ui <- renderUI({
+  tc_choices <- if (!is.null(input$time_class) && input$time_class != "All") {
+    sort(unique(tc_map$time_control[tc_map$time_class == input$time_class]))
+  } else {
+    sort(unique(tc_map$time_control))
+  }
+  selectInput("time_control", "Time Control", choices = c("All", tc_choices), selected = "All")
+})
+```
+
+### Game Outcome by Piece Color {data-width=340}
+
+```{r outcome-table}
+output$outcomeTable <- renderUI({
+  d <- filtered_df()
+  if (nrow(d) == 0)
+    return(tags$div(style = "color:#8a9a7a;padding:1rem;", "No data for selected filters."))
+
+  d <- d %>% mutate(
+    result       = trimws(tolower(result)),
+    player_color = trimws(tolower(player_color))
+  )
+
+  tbl <- d %>%
+    group_by(result, player_color) %>%
+    summarise(n = n(), .groups = "drop") %>%
+    pivot_wider(names_from = player_color, values_from = n, values_fill = 0L)
+
+  if (!"white" %in% names(tbl)) tbl$white <- 0L
+  if (!"black" %in% names(tbl)) tbl$black <- 0L
+
+  tbl <- tbl %>% mutate(total = white + black) %>% arrange(desc(total))
+
+  col_totals <- list(white = sum(tbl$white), black = sum(tbl$black), total = sum(tbl$total))
+
+  data_rows <- lapply(seq_len(nrow(tbl)), function(i) {
+    tags$tr(
+      tags$td(tools::toTitleCase(tbl[["result"]][i])),
+      tags$td(as.character(tbl[["white"]][i])),
+      tags$td(as.character(tbl[["black"]][i])),
+      tags$td(tags$strong(as.character(tbl[["total"]][i])))
+    )
+  })
+
+  footer_row <- tags$tr(
+    class = "outcome-table-footer",
+    tags$td(tags$strong("Total")),
+    tags$td(tags$strong(as.character(col_totals$white))),
+    tags$td(tags$strong(as.character(col_totals$black))),
+    tags$td(tags$strong(as.character(col_totals$total)))
+  )
+
+  tags$div(class = "outcome-table-wrap",
+    tags$table(class = "outcome-table",
+      tags$thead(tags$tr(
+        tags$th("Outcome"), tags$th("White"), tags$th("Black"), tags$th("Total")
+      )),
+      do.call(tags$tbody, c(data_rows, list(footer_row)))
+    )
+  )
+})
+uiOutput("outcomeTable")
+```
+
+### Games Played by Opponent Country {data-width=500}
+
+```{r world-map}
+output$worldMap <- renderPlotly({
+  d <- filtered_df() %>% filter(!is.na(opponent_country))
+
+  country_stats <- d %>%
+    group_by(opponent_country) %>%
+    summarise(games = n(), winrate = mean(result == "win", na.rm = TRUE), .groups = "drop")
+
+  world <- ne_countries(scale = "medium", returnclass = "sf") %>%
+    left_join(country_stats, by = c("iso_a2" = "opponent_country"))
+  world$games[is.na(world$games)]     <- 0
+  world$winrate[is.na(world$winrate)] <- 0
+  world$tooltip <- paste0(world$name,
+    "<br>Games: ", world$games,
+    "<br>Winrate: ", round(world$winrate * 100, 1), "%")
+
+  p <- ggplot(world) +
+    geom_sf(aes(fill = games, text = tooltip), color = "#2e3829", size = 0.2) +
+    scale_fill_gradientn(colors = c("#2a3320", "#4a6630", green_hi, "#a8c870"), name = "Games") +
+    theme_chess() +
+    theme(axis.text = element_blank(), axis.title = element_blank(), panel.grid = element_blank()) +
+    labs(title = NULL)
+
+  ggplotly(p, tooltip = "text") %>%
+    layout(paper_bgcolor = bg_dark, plot_bgcolor = bg_dark,
+           font = list(color = text_main), legend = list(font = list(color = text_mute))) %>%
+    config(displayModeBar = FALSE)
+})
+plotlyOutput("worldMap", height = "100%")
+```
+
+## Row {data-height=280}
+-----------------------------------------------------------------------
+
+### Winrate vs Prior Year {data-width=200}
+
+```{r gauge-winrate}
+output$winrateGauge <- renderPlotly({
+  d <- filtered_df()
+
+  ref_date <- if (!is.null(input$date_range)) input$date_range[2] else global_max_date
+  yr_curr  <- year(ref_date)
+  yr_prev  <- yr_curr - 1
+
+  wr_curr <- d %>%
+    filter(year(end_datetime) == yr_curr) %>%
+    summarise(wr = mean(result == "win", na.rm = TRUE) * 100) %>%
+    pull(wr)
+
+  wr_prev <- d %>%
+    filter(year(end_datetime) == yr_prev) %>%
+    summarise(wr = mean(result == "win", na.rm = TRUE) * 100) %>%
+    pull(wr)
+
+  if (length(wr_curr) == 0 || is.nan(wr_curr)) wr_curr <- 0
+  if (length(wr_prev) == 0 || is.nan(wr_prev)) wr_prev <- NA
+
+  threshold_val <- if (!is.na(wr_prev)) round(wr_prev, 1) else 50
+  prev_label    <- if (!is.na(wr_prev)) paste0(yr_prev, ": ", round(wr_prev, 1), "%") else paste0(yr_prev, ": no data")
+
+  plot_ly(
+    type  = "indicator",
+    mode  = "gauge+number+delta",
+    value = round(wr_curr, 1),
+    delta = list(
+      reference   = threshold_val,
+      increasing  = list(color = "#a8c870"),
+      decreasing  = list(color = "#c05050"),
+      valueformat = ".1f",
+      suffix      = "%"
+    ),
+    number = list(suffix = "%", font = list(color = text_main, size = 26)),
+    gauge = list(
+      axis      = list(range = list(0, 100), tickcolor = text_mute,
+                       tickfont = list(color = text_mute, size = 10), tickwidth = 1),
+      bar       = list(color = green_hi, thickness = 0.3),
+      bgcolor   = bg_card, borderwidth = 0, bordercolor = bg_dark,
+      steps     = list(
+        list(range = c(0,  33), color = "#2a3320"),
+        list(range = c(33, 55), color = "#3d5226"),
+        list(range = c(55,100), color = "#4a6630")
+      ),
+      threshold = list(line = list(color = "#e8c84a", width = 3), thickness = 0.85, value = threshold_val)
+    ),
+    title = list(
+      text = paste0("<b>Winrate ", yr_curr, "</b><br>",
+                    "<span style='font-size:11px;color:", text_mute, "'>▬ ", prev_label, "</span>"),
+      font = list(color = text_main, size = 13)
+    )
+  ) %>%
+  layout(paper_bgcolor = bg_dark, font = list(color = text_main),
+         margin = list(t = 60, b = 10, l = 20, r = 20)) %>%
+  config(displayModeBar = FALSE)
+})
+plotlyOutput("winrateGauge", height = "100%")
+```
+
+### Games by Time Class {data-width=200}
+
+```{r donut-timeclass}
+output$tcDonut <- renderPlotly({
+  d <- donut_df()
+
+  stats <- d %>%
+    group_by(time_class) %>%
+    summarise(n = n(), .groups = "drop") %>%
+    mutate(pct = n / sum(n) * 100) %>%
+    filter(pct >= 1)
+
+  n_slices <- max(nrow(stats), 1)
+  pal      <- colorRampPalette(c(green_lo, green_hi, "#c2e698"))(n_slices)
+
+  hex_lum <- function(h) {
+    r <- strtoi(substr(h,2,3),16)/255
+    g <- strtoi(substr(h,4,5),16)/255
+    b <- strtoi(substr(h,6,7),16)/255
+    0.2126*r + 0.7152*g + 0.0722*b
+  }
+  txt_cols <- ifelse(sapply(pal, hex_lum) > 0.35, "#1c2118", "#e8e8e0")
+
+  plot_ly(stats, labels = ~time_class, values = ~n,
+    type = "pie", hole = 0.65,
+    marker   = list(colors = pal, line = list(color = bg_dark, width = 2)),
+    textinfo = "label+percent",
+    textfont = list(color = txt_cols, size = 11),
+    hovertemplate = "<b>%{label}</b><br>%{value} games (%{percent})<extra></extra>"
+  ) %>%
+  layout(paper_bgcolor = bg_dark, showlegend = FALSE,
+         margin = list(t = 40, b = 10, l = 10, r = 10)) %>%
+  config(displayModeBar = FALSE)
+})
+plotlyOutput("tcDonut", height = "100%")
+```
+
+### Games Played by Year and Month {data-width=760}
+
+```{r line-games}
+output$gamesLine <- renderPlotly({
+  d <- filtered_df() %>% filter(!is.na(end_datetime))
+
+  monthly <- d %>%
+    mutate(ym = floor_date(end_datetime, "month")) %>%
+    group_by(ym) %>%
+    summarise(games = n(), .groups = "drop")
+
+  plot_ly(monthly, x = ~ym, y = ~games,
+    type = "scatter", mode = "lines", fill = "tozeroy",
+    line      = list(color = green_hi),
+    fillcolor = paste0(green_lo, "88")
+  ) %>%
+  layout(
+    paper_bgcolor = bg_dark, plot_bgcolor = bg_dark,
+    font  = list(color = text_main),
+    xaxis = list(title = "Year and Month", gridcolor = "#2e3829", zerolinecolor = "#2e3829"),
+    yaxis = list(title = "Games",          gridcolor = "#2e3829", zerolinecolor = "#2e3829")
+  )
+})
+plotlyOutput("gamesLine", height = "100%")
+```
+
+<!-- ═══════════════════════════════════════════════════════════════
+     PAGE 2 — GAME EXPLORER
+     DT datatable + clicking a row highlights that opening on line chart
+═══════════════════════════════════════════════════════════════ -->
+
+# Game Explorer {data-icon="fa-table"}
+
+## Row {data-height=55}
+-----------------------------------------------------------------------
+
+### {.no-title}
+
+```{r explorer-filters}
+tags$div(class = "explorer-bar",
+  tags$div(class = "filter-inline",
+    selectInput("ex_player",     "Player",
+                choices  = sort(unique(df$player)),
+                selected = sort(unique(df$player))[1],
+                width    = "160px")
+  ),
+  tags$div(class = "filter-inline",
+    selectInput("ex_time_class", "Time Class",
+                choices  = c("All", sort(unique(df$time_class))),
+                selected = "All",
+                width    = "140px")
+  ),
+  tags$div(class = "filter-inline",
+    selectInput("ex_result",     "Result",
+                choices  = c("All", sort(unique(df$result))),
+                selected = "All",
+                width    = "140px")
+  ),
+  tags$div(class = "filter-inline",
+    tags$div(style = "color:#8a9a7a;font-size:11px;font-weight:600;text-transform:uppercase;margin-bottom:3px;",
+             "Click a row to highlight its opening in the chart →")
+  )
+)
+```
+
+## Row {data-height=620}
+-----------------------------------------------------------------------
+
+### Games Table {data-width=600}
+
+```{r explorer-table}
+# Reactive for explorer page filters
+explorer_df <- reactive({
+  d <- df %>% filter(player == req(input$ex_player))
+  if (!is.null(input$ex_time_class) && input$ex_time_class != "All")
+    d <- d %>% filter(time_class == input$ex_time_class)
+  if (!is.null(input$ex_result) && input$ex_result != "All")
+    d <- d %>% filter(result == input$ex_result)
+  d %>%
+    arrange(desc(end_datetime)) %>%
+    select(Date      = end_datetime,
+           Color     = player_color,
+           Opponent  = opponent,
+           Opening   = opening,
+           Result    = result,
+           Accuracy  = player_accuracy,
+           TimeClass = time_class,
+           Control   = time_control) %>%
+    mutate(Date = format(Date, "%Y-%m-%d"))
+})
+
+output$gamesTable <- DT::renderDataTable({
+  DT::datatable(
+    explorer_df(),
+    selection = "single",
+    rownames  = FALSE,
+    options   = list(
+      dom        = "ft",
+      paging     = FALSE,
+      scrollY    = "100%",
+      scrollX    = TRUE,
+      autoWidth  = TRUE,
+      initComplete = JS("function(settings,json){
+        $(this.api().table().header()).css({'background-color':'#252b1f','color':'#8a9a7a'});
+      }")
+    ),
+    class = "dt-chess"
+  ) %>%
+  DT::formatStyle(columns = 1:8,
+    backgroundColor = "#1c2118",
+    color           = "#e8e8e0") %>%
+  DT::formatStyle("Result",
+    backgroundColor = DT::styleEqual(
+      c("win", "resigned", "checkmated", "agreed", "timeout", "abandoned"),
+      c("#2a4a1a", "#4a1a1a", "#4a1a1a", "#2a3a2a", "#3a2a1a", "#3a2a1a")
+    ))
+})
+
+DT::dataTableOutput("gamesTable", height = "100%")
+```
+
+### Opening Performance Over Time {data-width=560}
+
+```{r explorer-chart}
+# Track selected opening from table row click
+selected_opening <- reactive({
+  row <- input$gamesTable_rows_selected
+  if (is.null(row) || length(row) == 0) return(NULL)
+  explorer_df()[row, "Opening"]
+})
+
+output$openingChart <- renderPlotly({
+  d <- df %>% filter(player == req(input$ex_player)) %>%
+    filter(!is.na(end_datetime))
+
+  sel_op <- selected_opening()
+
+  # Monthly winrate for ALL openings (background)
+  monthly_all <- d %>%
+    mutate(ym = floor_date(end_datetime, "month")) %>%
+    group_by(ym) %>%
+    summarise(wr = mean(result == "win", na.rm = TRUE) * 100,
+              games = n(), .groups = "drop")
+
+  p <- plot_ly() %>%
+    add_trace(
+      data = monthly_all,
+      x = ~ym, y = ~wr,
+      type = "scatter", mode = "lines",
+      name = "Overall winrate",
+      line = list(color = paste0(green_hi, "66"), width = 1),
+      fill = "tozeroy",
+      fillcolor = paste0(green_lo, "44"),
+      hovertemplate = "Overall<br>%{x|%b %Y}<br>Winrate: %{y:.1f}%<extra></extra>"
+    )
+
+  # If a row is selected, overlay that opening's winrate
+  if (!is.null(sel_op) && sel_op != "") {
+    monthly_op <- d %>%
+      filter(opening == sel_op) %>%
+      mutate(ym = floor_date(end_datetime, "month")) %>%
+      group_by(ym) %>%
+      summarise(wr = mean(result == "win", na.rm = TRUE) * 100,
+                games = n(), .groups = "drop")
+
+    p <- p %>% add_trace(
+      data = monthly_op,
+      x = ~ym, y = ~wr,
+      type = "scatter", mode = "lines+markers",
+      name = substr(sel_op, 1, 30),
+      line    = list(color = "#e8c84a", width = 2),
+      marker  = list(color = "#e8c84a", size = 6),
+      hovertemplate = paste0(substr(sel_op,1,25), "<br>%{x|%b %Y}<br>Winrate: %{y:.1f}%<extra></extra>")
+    )
+  }
+
+  p %>% layout(
+    title       = list(
+      text = if (!is.null(sel_op)) paste0("Winrate — ", substr(sel_op, 1, 35)) else "Overall Monthly Winrate",
+      font = list(color = text_main, size = 12)
+    ),
+    paper_bgcolor = bg_dark, plot_bgcolor = bg_dark,
+    font   = list(color = text_main),
+    xaxis  = list(title = "Month", gridcolor = "#2e3829", zerolinecolor = "#2e3829"),
+    yaxis  = list(title = "Win %", gridcolor = "#2e3829", zerolinecolor = "#2e3829",
+                  range = list(0, 100)),
+    legend = list(font = list(color = text_mute, size = 10)),
+    margin = list(t = 40)
+  ) %>%
+  config(displayModeBar = FALSE)
+})
+
+plotlyOutput("openingChart", height = "100%")
+```
+
+<!-- ═══════════════════════════════════════════════════════════════
+     PAGE 3 — ABOUT
+═══════════════════════════════════════════════════════════════ -->
+
+# About {data-icon="fa-info-circle"}
+
+## Row
+-----------------------------------------------------------------------
+
+### {.no-title}
+
+```{r about}
+tags$div(class = "about-wrap",
+
+  tags$div(class = "about-logo-row",
+    tags$img(src = logo_b64, class = "about-logo")
+  ),
+
+  tags$h1(class = "about-title", "Chess Game Analyzer"),
+
+  tags$p(class = "about-subtitle",
+    "An interactive dashboard for exploring personal chess performance across players, openings, time controls, and opponents."
+  ),
+
+  tags$div(class = "about-grid",
+
+    tags$div(class = "about-card",
+      tags$div(class = "about-card-icon", "♟"),
+      tags$h3("Dataset"),
+      tags$p("Games exported from Chess.com including game metadata: result, opening, time control, piece color, opponent country, and accuracy scores.")
+    ),
+
+    tags$div(class = "about-card",
+      tags$div(class = "about-card-icon", "📊"),
+      tags$h3("Analysis Page"),
+      tags$p("Overview of player statistics with filters for date range, time class, time control, opening, and piece color. Includes a world map, outcome table, winrate gauge, time class donut, and monthly activity chart.")
+    ),
+
+    tags$div(class = "about-card",
+      tags$div(class = "about-card-icon", "🔍"),
+      tags$h3("Game Explorer Page"),
+      tags$p("Browse individual games in a searchable, filterable table. Click any row to highlight that opening's win rate over time in the chart alongside your overall performance.")
+    ),
+
+    tags$div(class = "about-card",
+      tags$div(class = "about-card-icon", "⚙️"),
+      tags$h3("How to Use"),
+      tags$p("Use the sidebar filters on the Analysis page to narrow results by player, date, time control, opening, or piece color. On the Explorer page, click any game row to see opening-specific trends.")
+    )
+
+  ),
+
+  tags$div(class = "about-footer",
+    tags$span("Built with R · flexdashboard · Shiny · Plotly · DT")
+  )
+)
+```

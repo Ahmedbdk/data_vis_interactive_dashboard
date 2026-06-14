@@ -1,0 +1,650 @@
+/* ─── Chess Dashboard — Dark Green Theme ─────────────────────────────────── */
+
+/* Google Font import */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Roboto+Mono:wght@400;600&display=swap');
+
+/* ── Root variables ─────────────────────────────────────────────────────── */
+:root {
+  --bg-dark:   #1c2118;
+  --bg-card:   #252b1f;
+  --bg-header: #161a12;
+  --green-hi:  #6b8f3e;
+  --green-btn: #4d6e2a;
+  --green-lo:  #3a5022;
+  --text-main: #e8e8e0;
+  --text-mute: #8a9a7a;
+  --border:    #2e3829;
+  --radius:    6px;
+}
+
+/* ── Global reset ───────────────────────────────────────────────────────── */
+body, .navbar, .navbar-default {
+  background-color: var(--bg-dark) !important;
+  color: var(--text-main) !important;
+  font-family: 'Inter', sans-serif;
+}
+
+.navbar-brand {
+  display: none !important;
+}
+
+/* Collapse the default flexdashboard navbar entirely — removes the blue line */
+.navbar,
+.navbar-default,
+.navbar-fixed-top {
+  display:       none        !important;
+  height:        0           !important;
+  min-height:    0           !important;
+  padding:       0           !important;
+  margin:        0           !important;
+  border:        none        !important;
+  border-bottom: none        !important;
+  box-shadow:    none        !important;
+  background:    transparent !important;
+}
+
+/* Bootstrap adds padding-top to body to offset the fixed navbar — remove it */
+body {
+  padding-top: 0 !important;
+  margin-top:  0 !important;
+}
+
+/* ── flexdashboard chart containers ────────────────────────────────────── */
+.chart-wrapper,
+.chart-wrapper .chart-stage,
+.dashboard-page-wrapper,
+.dashboard-row {
+  background-color: var(--bg-dark) !important;
+}
+
+/* Card borders */
+.chart-wrapper {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  overflow: hidden;
+}
+
+/* Remove section title bar background */
+.chart-title {
+  background-color: var(--bg-card) !important;
+  color: var(--text-main) !important;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border) !important;
+  padding: 6px 12px !important;
+}
+
+/* ── Header bar ─────────────────────────────────────────────────────────── */
+.header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 24px;
+  height: 100px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.header-logo {
+  height: 150px;
+  width: auto;
+  object-fit: contain;
+  border-radius: var(--radius);
+}
+
+.header-title {
+  font-family: 'Roboto Mono', monospace;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: 0.08em;
+  background: var(--bg-card);
+  padding: 6px 14px;
+  border-radius: var(--radius);
+}
+
+/* Centre: username + joined, evenly spaced between left and right */
+.header-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 4px;
+  text-align: center;
+}
+
+.header-username {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-main);
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.header-join-label {
+  font-size: 11px;
+  color: var(--green-hi);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.header-join-date {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+
+/* Right: stat pills */
+.header-stats {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.stat-pill {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 5px 14px;
+  text-align: center;
+  min-width: 90px;
+}
+
+.stat-pill--wide { min-width: 140px; }
+
+.stat-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.stat-value--sm { font-size: 11px; }
+
+.stat-label {
+  font-size: 10px;
+  color: var(--text-mute);
+  margin-top: 1px;
+  white-space: nowrap;
+}
+
+/* ── Sidebar navigation panel ───────────────────────────────────────────── */
+.nav-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 6px 4px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* Every filter lives in one of these blocks — uniform top margin */
+.filter-block {
+  margin-top: 10px;
+}
+
+.filter-block:first-child { margin-top: 0; }
+
+/* Label above the date range picker */
+.filter-block .filter-label {
+  color: #8a9a7a;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+/* Make shiny inputs fill the panel width */
+.nav-panel .form-group,
+.nav-panel .shiny-input-container {
+  width: 100% !important;
+  margin-bottom: 0 !important;
+}
+
+.nav-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-mute);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 8px;
+  padding: 0 4px;
+}
+
+.nav-btn {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border-radius: var(--radius);
+  background: var(--green-lo);
+  color: var(--text-main);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.15s;
+}
+
+.nav-btn--active {
+  background: var(--green-btn);
+  border: 1px solid var(--green-hi);
+}
+
+.nav-btn:hover { background: var(--green-btn); }
+
+.nav-divider {
+  border-color: var(--border);
+  margin: 12px 0;
+}
+
+/* ── Shiny inputs dark-themed ───────────────────────────────────────────── */
+.form-control,
+.selectize-input,
+.selectize-dropdown {
+  background-color: var(--bg-card) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-main) !important;
+  border-radius: var(--radius) !important;
+}
+
+.selectize-input.focus {
+  border-color: var(--green-hi) !important;
+  box-shadow: 0 0 0 2px rgba(107,143,62,0.25) !important;
+}
+
+.selectize-dropdown .option.selected,
+.selectize-dropdown .option:hover {
+  background: var(--green-lo) !important;
+  color: var(--text-main) !important;
+}
+
+label {
+  color: var(--text-mute) !important;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* ── Date range inputs ──────────────────────────────────────────────────── */
+.nav-panel .shiny-date-range-input { width: 100%; }
+
+.nav-panel .input-daterange input {
+  background:   #252b1f;
+  border:       1px solid #3d5226;
+  color:        #e8e8e0;
+  font-size:    11px;
+  padding:      3px 6px;
+}
+
+/* ── Plotly tooltip tweaks ───────────────────────────────────────────────── */
+.plotly .hoverlayer .hovertext rect {
+  fill: var(--bg-card) !important;
+  stroke: var(--border) !important;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   OUTCOME TABLE
+════════════════════════════════════════════════════════════════ */
+.outcome-table-wrap {
+  padding: 0.5rem 0.75rem;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.outcome-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: #e8e8e0;
+}
+
+.outcome-table thead tr {
+  border-bottom: 1px solid #3d5226;
+}
+
+.outcome-table th {
+  color: #8a9a7a;
+  font-weight: 600;
+  text-align: right;
+  padding: 6px 10px;
+}
+
+.outcome-table th:first-child { text-align: left; }
+
+.outcome-table td {
+  text-align: right;
+  padding: 5px 10px;
+  border-bottom: 1px solid #2e3829;
+}
+
+.outcome-table td:first-child {
+  text-align: left;
+  color: #c8d8a0;
+}
+
+.outcome-table tbody tr:hover { background: #252b1f; }
+
+.outcome-table-footer td {
+  border-top: 1px solid #6b8f3e !important;
+  border-bottom: none !important;
+  color: #e8e8e0 !important;
+  background: #1c2118;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   DATE-PICKER CALENDAR — force full visibility on dark background
+════════════════════════════════════════════════════════════════ */
+
+.datepicker {
+  background-color: #252b1f !important;
+  border: 1px solid #3d5226 !important;
+  color: #e8e8e0 !important;
+}
+
+/* Header row: «  Month Year  » */
+.datepicker .datepicker-days thead tr:first-child th,
+.datepicker .datepicker-months thead tr:first-child th,
+.datepicker .datepicker-years  thead tr:first-child th {
+  background-color: #1c2118 !important;
+  color: #e8e8e0 !important;
+}
+
+/* Day-of-week row (Mon Tue Wed …) */
+.datepicker .datepicker-days thead tr.dow th,
+.datepicker .datepicker-days thead tr:last-child th {
+  color: #8a9a7a !important;
+  background-color: #1c2118 !important;
+}
+
+/* All day number cells */
+.datepicker table tr td,
+.datepicker table tr td.day {
+  color: #e8e8e0 !important;
+  background-color: transparent !important;
+}
+
+/* Days from adjacent months */
+.datepicker table tr td.old,
+.datepicker table tr td.new {
+  color: #4a6630 !important;
+}
+
+/* Hover */
+.datepicker table tr td:hover,
+.datepicker table tr td.day:hover {
+  background-color: #3d5226 !important;
+  color: #e8e8e0 !important;
+}
+
+/* Active / selected day */
+.datepicker table tr td.active,
+.datepicker table tr td.active:hover,
+.datepicker table tr td.active.disabled,
+.datepicker table tr td.range,
+.datepicker table tr td.range.day,
+.datepicker table tr td.range-start,
+.datepicker table tr td.range-end {
+  background-color: #6b8f3e !important;
+  color: #ffffff !important;
+}
+
+/* Today highlight */
+.datepicker table tr td.today {
+  background-color: #3d5226 !important;
+  color: #c8d8a0 !important;
+}
+
+/* Month / Year switcher cells */
+.datepicker .datepicker-months .month,
+.datepicker .datepicker-years  .year {
+  color: #e8e8e0 !important;
+  background-color: transparent !important;
+}
+
+.datepicker .datepicker-months .month:hover,
+.datepicker .datepicker-years  .year:hover,
+.datepicker .datepicker-months .month.active,
+.datepicker .datepicker-years  .year.active {
+  background-color: #6b8f3e !important;
+  color: #ffffff !important;
+}
+
+/* Navigation arrows */
+.datepicker .prev,
+.datepicker .next {
+  color: #8a9a7a !important;
+}
+
+.datepicker .prev:hover,
+.datepicker .next:hover {
+  color: #e8e8e0 !important;
+  background-color: #3d5226 !important;
+}
+
+/* ── Scrollbar ──────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-dark); }
+::-webkit-scrollbar-thumb { background: var(--green-lo); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--green-hi); }
+
+/* ════════════════════════════════════════════════════════════════
+   PAGE TABS (flexdashboard navbar pages)
+════════════════════════════════════════════════════════════════ */
+.navbar-nav > li > a {
+  color: var(--text-mute) !important;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 8px 16px !important;
+}
+
+.navbar-nav > li.active > a,
+.navbar-nav > li > a:hover {
+  color: var(--text-main) !important;
+  background-color: var(--green-lo) !important;
+  border-bottom: 2px solid var(--green-hi) !important;
+}
+
+.navbar {
+  display: flex !important;
+  height: auto !important;
+  min-height: 36px !important;
+  background-color: var(--bg-header) !important;
+  border-bottom: 1px solid var(--border) !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  border-top: none !important;
+  box-shadow: none !important;
+}
+
+.navbar-fixed-top { position: relative !important; }
+
+body { padding-top: 0 !important; }
+
+/* ════════════════════════════════════════════════════════════════
+   GAME EXPLORER PAGE
+════════════════════════════════════════════════════════════════ */
+.explorer-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 6px 12px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  overflow: visible !important;
+  position: relative;
+  z-index: 9999;
+}
+
+.filter-inline {
+  display: flex;
+  flex-direction: column;
+}
+
+.filter-inline .form-group { margin-bottom: 0 !important; }
+
+/* DT table dark theme */
+.dt-chess {
+  height: 100%;
+}
+
+/* Force the dataTables wrapper to fill the panel and scroll internally */
+.dataTables_wrapper {
+  height: 100%;
+  overflow-y: auto !important;
+  background-color: #1c2118;
+}
+
+.dataTables_scrollBody {
+  background-color: #1c2118 !important;
+}
+
+/* Remove the flash of full-height table before scroll kicks in */
+.dataTables_wrapper .dataTables_scroll {
+  height: 100% !important;
+}
+
+.dt-chess table.dataTable tbody tr {
+  background-color: #1c2118 !important;
+}
+
+.dt-chess table.dataTable tbody tr:hover {
+  background-color: #252b1f !important;
+}
+
+.dt-chess table.dataTable tbody td {
+  border-color: #2e3829 !important;
+  color: #e8e8e0 !important;
+  font-size: 12px;
+}
+
+.dt-chess .dataTables_filter input {
+  background: #252b1f !important;
+  border: 1px solid #3d5226 !important;
+  color: #e8e8e0 !important;
+  border-radius: 4px;
+}
+
+.dt-chess .dataTables_filter label {
+  color: #8a9a7a !important;
+}
+
+table.dataTable thead th {
+  background-color: #252b1f !important;
+  color: #8a9a7a !important;
+  border-bottom: 1px solid #3d5226 !important;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ABOUT PAGE
+════════════════════════════════════════════════════════════════ */
+.about-wrap {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  color: var(--text-main);
+}
+
+.about-logo-row {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.about-logo {
+  height: 80px;
+  width: auto;
+  object-fit: contain;
+}
+
+.about-title {
+  text-align: center;
+  font-family: 'Roboto Mono', monospace;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0 0 10px 0;
+  letter-spacing: 0.06em;
+}
+
+.about-subtitle {
+  text-align: center;
+  color: var(--text-mute);
+  font-size: 14px;
+  margin-bottom: 36px;
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.about-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 36px;
+}
+
+.about-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+.about-card-icon {
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+.about-card h3 {
+  color: var(--green-hi);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0 0 8px 0;
+}
+
+.about-card p {
+  color: var(--text-mute);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.about-footer {
+  text-align: center;
+  color: var(--text-mute);
+  font-size: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+
+/* ── Explorer bar: allow dropdowns to overflow the panel ── */
+.chart-wrapper:has(.explorer-bar) {
+  overflow: visible !important;
+}
+
+/* Fallback for browsers without :has() support */
+.chart-stage {
+  overflow: visible !important;
+}
+
+/* Selectize dropdowns must float above everything */
+.selectize-dropdown {
+  z-index: 99999 !important;
+  position: absolute !important;
+}
